@@ -64,6 +64,11 @@ export function ItemDrawer() {
             )}
             {entry.kind === 'mc' && (
               <dl className="fields">
+                {entry.item.bfe?.length ? (
+                  <div className="field"><dt>Practice on BFE.dev</dt><dd>
+                    {entry.item.bfe.map(([t, u], i) => <span key={u}>{i > 0 && ' · '}<ExtLink href={u}>{t} ↗</ExtLink></span>)}
+                  </dd></div>
+                ) : null}
                 <Field label="Level" value={entry.item.level} />
                 <Field label="Expected time" value={`${entry.item.time} min`} />
                 <Field label="Problem" value={entry.item.statement} />

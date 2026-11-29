@@ -12,6 +12,7 @@ export interface Mc {
   id: string; level: string; n: string; statement: string; req: string; bonus: string; ui: string;
   comps: string; state: string; api: string; edge: string; a11y: string; time: number; eval: string;
   tests: string; ref: string; reported: string; day: number;
+  bfe?: [string, string][];
 }
 export interface Sd { id: string; n: string; w: number; asp: [string, string][]; ref: string }
 export interface Js {
