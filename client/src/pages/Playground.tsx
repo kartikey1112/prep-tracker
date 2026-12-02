@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { useStore } from '../store';
 import type { Content } from '../types';
-import { CodeEditor } from '../playground/CodeEditor';
+import { CodeEditor, type CodeEditorHandle } from '../playground/CodeEditor';
 import { compile, sandboxDoc, type Mode } from '../playground/sandbox';
 
 // ---------- snippets: what is being edited, and what it starts as ----------
@@ -132,6 +132,8 @@ export function PlaygroundPage() {
   const [confirmReset, setConfirmReset] = useState(false);
 
   const frameRef = useRef<HTMLIFrameElement>(null);
+  const editorRef = useRef<CodeEditorHandle>(null);
+  const onFormatError = useCallback((msg: string | null) => setStatus(msg ? `Can't format: ${msg}` : 'Formatted'), []);
   const runRef = useRef<Run | null>(null);
   const nextId = useRef(1);
   const logRef = useRef<HTMLOListElement>(null);
@@ -253,8 +255,9 @@ export function PlaygroundPage() {
       <div className="pg-bar">
         <button type="button" className="primary" onClick={execute}>▶ Run</button>
         <label className="pg-check"><input type="checkbox" checked={auto} onChange={(e) => toggleAuto(e.target.checked)} /> Auto-run</label>
+        <button type="button" className="ghost" onClick={() => editorRef.current?.format()} title="Shift + Alt + F">Format</button>
         <button type="button" className={confirmReset ? 'danger' : 'ghost'} onClick={reset}>{confirmReset ? 'Click again to reset' : 'Reset code'}</button>
-        <span id="ed-keys" className="muted small pg-keys">Ctrl/⌘ + Enter runs · Esc, then Tab, leaves the editor</span>
+        <span id="ed-keys" className="muted small pg-keys">Ctrl/⌘ + Enter runs · Shift + Alt + F formats · Esc, then Tab, leaves the editor</span>
         <span className="muted small pg-status" aria-live="polite">{status}</span>
       </div>
 
@@ -269,8 +272,8 @@ export function PlaygroundPage() {
             )}
           </div>
           {tab === 'css' && mode === 'react'
-            ? <CodeEditor key="css" lang="css" label="styles.css" value={files.css} onChange={(css) => update({ css })} onRun={execute} />
-            : <CodeEditor key="code" lang="js" label={mode === 'react' ? 'App.tsx' : 'script.js'} value={files.code} onChange={(code) => update({ code })} onRun={execute} />}
+            ? <CodeEditor ref={editorRef} key="css" lang="css" label="styles.css" onFormatError={onFormatError} value={files.css} onChange={(css) => update({ css })} onRun={execute} />
+            : <CodeEditor ref={editorRef} key="code" lang={mode === 'react' ? 'tsx' : 'js'} onFormatError={onFormatError} label={mode === 'react' ? 'App.tsx' : 'script.js'} value={files.code} onChange={(code) => update({ code })} onRun={execute} />}
         </section>
 
         <section className="pg-pane pg-out" aria-label="Output">

@@ -351,26 +351,14 @@ tr.is-done td:first-child { box-shadow: inset 3px 0 var(--ok); }
 .pg-clear:hover { color: var(--ink); }
 .pg-errs { margin-left: 6px; padding: 0 6px; border-radius: 99px; background: var(--bad); color: #fff; font-size: 11px; }
 
-/* editor: transparent textarea over a highlighted <pre> */
+/* editor: CodeMirror (theme lives in playground/CodeEditor.tsx) */
 .pg-editor { background: #0a0d18; border-color: #262f55; }
 .pg-editor .pg-tabs { background: #121831; border-color: #262f55; }
 .pg-editor .pg-tabs > * { color: #9aa4c8; }
 .pg-editor .pg-tabs .on { color: #e8ecff; border-color: #8aa5ff; }
-.ed { flex: 1; display: flex; min-height: 0; font: 14px/1.6 var(--mono); tab-size: 2; }
-.ed-gutter { flex: none; overflow: hidden; padding: 12px 10px 12px 14px; text-align: right; color: #4b5578; user-select: none; font-variant-numeric: tabular-nums; min-width: 3.2em; border-right: 1px solid #1a2244; }
-.ed-body { position: relative; flex: 1; min-width: 0; }
-.ed-hl, .ed-input { position: absolute; inset: 0; margin: 0; padding: 12px 14px; border: 0; border-radius: 0; font: inherit; letter-spacing: 0; white-space: pre; overflow: auto; tab-size: 2; }
-.ed-hl { color: #e8ecff; overflow: hidden; pointer-events: none; }
-.ed-input { color: transparent; background: transparent; caret-color: #fff; resize: none; outline: none; min-height: 0; }
-.ed-input::selection { background: #3651b8aa; color: transparent; }
-.ed:focus-within { box-shadow: inset 0 0 0 2px #8aa5ff55; }
-.t-com { color: #6b7699; font-style: italic; }
-.t-str { color: #9ee6b8; }
-.t-num { color: #ffb38a; }
-.t-kw { color: #ff8fb8; }
-.t-tag { color: #8aa5ff; }
-.t-fn { color: #ffd479; }
-.t-prop { color: #7fdcff; }
+.ed { flex: 1; min-height: 0; overflow: hidden; }
+.ed .cm-editor { height: 100%; }
+.ed input, .ed button { min-height: 0; }
 
 /* output */
 .pg-out { background: var(--bg); }

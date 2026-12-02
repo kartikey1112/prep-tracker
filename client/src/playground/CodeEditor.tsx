@@ -1,123 +1,151 @@
-import { useMemo, useRef, type KeyboardEvent } from 'react';
-import { tokenize } from './tokens';
-
-const INDENT = '  ';
-const PAIRS: Record<string, string> = { '{': '}', '(': ')', '[': ']' };
+import { forwardRef, useEffect, useImperativeHandle, useRef } from 'react';
+import { basicSetup } from 'codemirror';
+import { EditorState, type Extension } from '@codemirror/state';
+import { EditorView, keymap } from '@codemirror/view';
+import { indentWithTab } from '@codemirror/commands';
+import { HighlightStyle, indentUnit, syntaxHighlighting } from '@codemirror/language';
+import { javascript } from '@codemirror/lang-javascript';
+import { css } from '@codemirror/lang-css';
+import { tags as t } from '@lezer/highlight';
+import { formatCode, type EditorLang } from './format';
 
 interface Props {
   value: string;
   onChange: (v: string) => void;
   onRun: () => void;
-  lang: 'js' | 'css';
+  /** Called with an error message when formatting fails (usually a syntax error), or null when it succeeds. */
+  onFormatError?: (message: string | null) => void;
+  lang: EditorLang;
   label: string;
 }
 
-/** Insert text at the selection, keeping the browser's undo stack where it can. */
-function insert(ta: HTMLTextAreaElement, text: string, selStart = ta.selectionStart, selEnd = ta.selectionEnd) {
-  ta.setSelectionRange(selStart, selEnd);
-  if (!document.execCommand?.('insertText', false, text)) {
-    ta.setRangeText(text, selStart, selEnd, 'end');
-    ta.dispatchEvent(new Event('input', { bubbles: true }));
-  }
+export interface CodeEditorHandle {
+  format: () => Promise<void>;
+  focus: () => void;
 }
 
-export function CodeEditor({ value, onChange, onRun, lang, label }: Props) {
-  const taRef = useRef<HTMLTextAreaElement>(null);
-  const hlRef = useRef<HTMLPreElement>(null);
-  const gutRef = useRef<HTMLDivElement>(null);
-  const tabEscapes = useRef(false);
+const highlight = HighlightStyle.define([
+  { tag: [t.comment, t.lineComment, t.blockComment], color: '#6b7699', fontStyle: 'italic' },
+  { tag: [t.string, t.special(t.string), t.regexp], color: '#9ee6b8' },
+  { tag: [t.number, t.bool, t.null, t.atom, t.unit], color: '#ffb38a' },
+  { tag: [t.keyword, t.controlKeyword, t.moduleKeyword, t.operatorKeyword, t.definitionKeyword, t.modifier], color: '#ff8fb8' },
+  { tag: [t.tagName, t.angleBracket], color: '#8aa5ff' },
+  { tag: [t.attributeName], color: '#7fdcff' },
+  { tag: [t.function(t.variableName), t.function(t.propertyName)], color: '#ffd479' },
+  { tag: [t.typeName, t.className, t.namespace], color: '#c3a6ff' },
+  { tag: [t.propertyName], color: '#7fdcff' },
+  { tag: [t.definition(t.variableName)], color: '#e8ecff' },
+  { tag: [t.self], color: '#ff8fb8' },
+  { tag: [t.invalid], color: '#ff6b6b' },
+]);
 
-  const tokens = useMemo(() => tokenize(value, lang), [value, lang]);
-  const lines = useMemo(() => value.split('\n').length, [value]);
+const theme = EditorView.theme(
+  {
+    '&': { height: '100%', color: '#e8ecff', backgroundColor: '#0a0d18', fontSize: '14px' },
+    '&.cm-focused': { outline: 'none', boxShadow: 'inset 0 0 0 2px #8aa5ff55' },
+    '.cm-scroller': { fontFamily: 'var(--mono)', lineHeight: '1.6' },
+    '.cm-content': { padding: '12px 0', caretColor: '#fff' },
+    '.cm-cursor, .cm-dropCursor': { borderLeftColor: '#fff' },
+    '&.cm-focused > .cm-scroller > .cm-selectionLayer .cm-selectionBackground, .cm-selectionBackground, ::selection': { backgroundColor: '#3651b8aa' },
+    '.cm-gutters': { backgroundColor: '#0a0d18', color: '#4b5578', borderRight: '1px solid #1a2244' },
+    '.cm-activeLine': { backgroundColor: '#ffffff08' },
+    '.cm-activeLineGutter': { backgroundColor: '#ffffff08', color: '#9aa4c8' },
+    '.cm-matchingBracket, &.cm-focused .cm-matchingBracket': { backgroundColor: '#8aa5ff33', outline: '1px solid #8aa5ff88' },
+    '.cm-nonmatchingBracket': { color: '#ff6b6b' },
+    '.cm-selectionMatch': { backgroundColor: '#8aa5ff22' },
+    '.cm-searchMatch': { backgroundColor: '#ffd47944', outline: '1px solid #ffd47988' },
+    '.cm-foldPlaceholder': { backgroundColor: '#262f55', border: 'none', color: '#9aa4c8' },
+    '.cm-tooltip': { backgroundColor: '#121831', border: '1px solid #262f55', color: '#e8ecff' },
+    '.cm-tooltip-autocomplete > ul > li[aria-selected]': { backgroundColor: '#3651b8', color: '#fff' },
+    '.cm-completionDetail': { color: '#9aa4c8' },
+    '.cm-panels': { backgroundColor: '#121831', color: '#e8ecff' },
+    '.cm-panels input, .cm-panels button': { color: 'inherit' },
+  },
+  { dark: true },
+);
 
-  const syncScroll = () => {
-    const ta = taRef.current;
-    if (!ta) return;
-    if (hlRef.current) { hlRef.current.scrollTop = ta.scrollTop; hlRef.current.scrollLeft = ta.scrollLeft; }
-    if (gutRef.current) gutRef.current.scrollTop = ta.scrollTop;
-  };
-
-  const onKeyDown = (e: KeyboardEvent<HTMLTextAreaElement>) => {
-    const ta = e.currentTarget;
-    const { selectionStart: s, selectionEnd: end, value: v } = ta;
-    const mod = e.metaKey || e.ctrlKey;
-
-    if (mod && (e.key === 'Enter' || e.key === 's')) { e.preventDefault(); onRun(); return; }
-    if (e.key === 'Escape') { tabEscapes.current = true; return; }
-
-    if (e.key === 'Tab' && !tabEscapes.current) {
-      e.preventDefault();
-      const lineStart = v.lastIndexOf('\n', s - 1) + 1;
-      const multi = v.slice(s, end).includes('\n');
-      if (!e.shiftKey && !multi) { insert(ta, INDENT); return; }
-      // indent / outdent every line in the selection
-      const block = v.slice(lineStart, end);
-      const next = e.shiftKey
-        ? block.split('\n').map((l) => l.replace(new RegExp(`^ {1,${INDENT.length}}`), '')).join('\n')
-        : block.split('\n').map((l) => INDENT + l).join('\n');
-      insert(ta, next, lineStart, end);
-      ta.setSelectionRange(lineStart, lineStart + next.length);
-      return;
-    }
-    tabEscapes.current = false;
-
-    if (e.key === 'Enter' && !e.shiftKey && !mod && !e.altKey) {
-      e.preventDefault();
-      const lineStart = v.lastIndexOf('\n', s - 1) + 1;
-      const indent = /^[ \t]*/.exec(v.slice(lineStart, s))![0];
-      const before = v[s - 1];
-      const after = v[s];
-      if (before && PAIRS[before]) {
-        if (after === PAIRS[before]) {
-          insert(ta, `\n${indent}${INDENT}\n${indent}`);
-          const caret = s + 1 + indent.length + INDENT.length;
-          ta.setSelectionRange(caret, caret);
-        } else insert(ta, `\n${indent}${INDENT}`);
-        return;
-      }
-      insert(ta, `\n${indent}`);
-      return;
-    }
-
-    if (e.key === 'Backspace' && s === end && s > 0) {
-      // delete a whole indent step when the caret sits in leading spaces
-      const lineStart = v.lastIndexOf('\n', s - 1) + 1;
-      const lead = v.slice(lineStart, s);
-      if (lead.length >= INDENT.length && /^ +$/.test(lead)) {
-        e.preventDefault();
-        const cut = lead.length % INDENT.length || INDENT.length;
-        insert(ta, '', s - cut, s);
-      }
-    }
-  };
-
-  return (
-    <div className="ed">
-      <div className="ed-gutter" ref={gutRef} aria-hidden="true">
-        {Array.from({ length: lines }, (_, i) => <div key={i}>{i + 1}</div>)}
-        <div>&nbsp;</div>
-      </div>
-      <div className="ed-body">
-        <pre className="ed-hl" ref={hlRef} aria-hidden="true">
-          {tokens.map((t, i) => (t.kind === 'plain' ? t.text : <span key={i} className={`t-${t.kind}`}>{t.text}</span>))}
-          {'\n\n'}
-        </pre>
-        <textarea
-          ref={taRef}
-          className="ed-input"
-          value={value}
-          onChange={(e) => onChange(e.target.value)}
-          onKeyDown={onKeyDown}
-          onScroll={syncScroll}
-          spellCheck={false}
-          autoCapitalize="off"
-          autoComplete="off"
-          autoCorrect="off"
-          wrap="off"
-          aria-label={label}
-          aria-describedby="ed-keys"
-        />
-      </div>
-    </div>
-  );
+function language(lang: EditorLang): Extension {
+  if (lang === 'css') return css();
+  return javascript({ jsx: true, typescript: lang === 'tsx' });
 }
+
+export const CodeEditor = forwardRef<CodeEditorHandle, Props>(function CodeEditor(
+  { value, onChange, onRun, onFormatError, lang, label },
+  ref,
+) {
+  const hostRef = useRef<HTMLDivElement>(null);
+  const viewRef = useRef<EditorView | null>(null);
+  // latest callbacks, so the editor (built once per language) never calls stale ones
+  const cb = useRef({ onChange, onRun, onFormatError });
+  cb.current = { onChange, onRun, onFormatError };
+
+  const format = async () => {
+    const view = viewRef.current;
+    if (!view) return;
+    const before = view.state.doc.toString();
+    try {
+      const { formatted, cursorOffset } = await formatCode(before, lang, view.state.selection.main.head);
+      cb.current.onFormatError?.(null);
+      // the user may have typed while Prettier loaded; don't clobber that
+      if (view.state.doc.toString() !== before || formatted === before) return;
+      const head = Math.max(0, Math.min(cursorOffset, formatted.length));
+      view.dispatch({
+        changes: { from: 0, to: before.length, insert: formatted },
+        selection: { anchor: head },
+        scrollIntoView: true,
+        userEvent: 'format',
+      });
+    } catch (err) {
+      const msg = err instanceof Error ? err.message.split('\n')[0] : String(err);
+      cb.current.onFormatError?.(msg);
+    }
+  };
+  const formatRef = useRef(format);
+  formatRef.current = format;
+
+  useImperativeHandle(ref, () => ({ format: () => formatRef.current(), focus: () => viewRef.current?.focus() }));
+
+  useEffect(() => {
+    const run = () => { cb.current.onRun(); return true; };
+    const fmt = () => { void formatRef.current(); return true; };
+    const view = new EditorView({
+      parent: hostRef.current!,
+      state: EditorState.create({
+        doc: value,
+        extensions: [
+          keymap.of([
+            { key: 'Mod-Enter', run, preventDefault: true },
+            { key: 'Mod-s', run, preventDefault: true },
+            { key: 'Shift-Alt-f', run: fmt, preventDefault: true },
+            { key: 'Mod-Shift-f', run: fmt, preventDefault: true },
+          ]),
+          basicSetup,
+          keymap.of([indentWithTab]),
+          indentUnit.of('  '),
+          EditorState.tabSize.of(2),
+          language(lang),
+          syntaxHighlighting(highlight),
+          theme,
+          EditorView.contentAttributes.of({ 'aria-label': label, 'aria-describedby': 'ed-keys' }),
+          EditorView.updateListener.of((u) => {
+            if (u.docChanged) cb.current.onChange(u.state.doc.toString());
+          }),
+        ],
+      }),
+    });
+    viewRef.current = view;
+    return () => { view.destroy(); viewRef.current = null; };
+    // the editor is rebuilt only when its language changes; value is synced below
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [lang, label]);
+
+  // outside changes (reset, switching snippets) replace the document
+  useEffect(() => {
+    const view = viewRef.current;
+    if (!view) return;
+    const current = view.state.doc.toString();
+    if (current !== value) view.dispatch({ changes: { from: 0, to: current.length, insert: value } });
+  }, [value]);
+
+  return <div className="ed" ref={hostRef} />;
+});
