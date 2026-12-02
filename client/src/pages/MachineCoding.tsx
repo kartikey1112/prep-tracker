@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { Link } from 'react-router-dom';
 import { useStore } from '../store';
 import { bankCompletion } from '../lib/metrics';
 import { ExtLink, StatusSelect } from '../components/ui';
@@ -31,6 +32,7 @@ export function MachineCodingPage() {
                 <StatusSelect value={it?.s ?? ''} onChange={(st) => setItem(m.id, { s: st })} />
                 {it?.score !== undefined && <span className="muted">self-score {it.score}/10</span>}
                 <button type="button" className="ghost" onClick={() => open(m.id)}>Spec</button>
+                <Link className="btn ghost" to={`/playground?mc=${encodeURIComponent(m.id)}`}>Build</Link>
                 {m.bfe?.[0] && <ExtLink href={m.bfe[0][1]}>BFE.dev ↗</ExtLink>}
               </footer>
             </article>

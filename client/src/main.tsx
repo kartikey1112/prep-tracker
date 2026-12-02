@@ -1,4 +1,4 @@
-import { StrictMode } from 'react';
+import { lazy, StrictMode, Suspense } from 'react';
 import { createRoot } from 'react-dom/client';
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { StoreProvider } from './store';
@@ -19,6 +19,9 @@ import { CompaniesPage } from './pages/Companies';
 import { SettingsPage } from './pages/Settings';
 import './styles.css';
 
+// The playground bundles a transpiler and React's UMD builds, so load it only when opened.
+const PlaygroundPage = lazy(() => import('./pages/Playground').then((m) => ({ default: m.PlaygroundPage })));
+
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <BrowserRouter>
@@ -35,6 +38,7 @@ createRoot(document.getElementById('root')!).render(
             <Route path="machine-coding" element={<MachineCodingPage />} />
             <Route path="system-design" element={<SystemDesignPage />} />
             <Route path="js" element={<JsPage />} />
+            <Route path="playground" element={<Suspense fallback={<p className="muted">Loading playground…</p>}><PlaygroundPage /></Suspense>} />
             <Route path="theory" element={<Navigate to="/theory/react" replace />} />
             <Route path="theory/:bank" element={<TheoryPage />} />
             <Route path="mocks" element={<MocksPage />} />

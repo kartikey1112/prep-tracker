@@ -1,3 +1,4 @@
+import { Link } from 'react-router-dom';
 import type { Js } from '../types';
 import { useStore } from '../store';
 import { Diff } from './ui';
@@ -5,7 +6,7 @@ import { Diff } from './ui';
 const LETTERS = ['A', 'B', 'C', 'D'];
 
 export function JsQuestion({ q, onNext }: { q: Js; onNext?: () => void }) {
-  const { progress, answerJs } = useStore();
+  const { progress, answerJs, open } = useStore();
   const mine = progress.js[q.id];
   const answered = !!mine;
   return (
@@ -31,6 +32,7 @@ export function JsQuestion({ q, onNext }: { q: Js; onNext?: () => void }) {
           {q.why && <p className="muted"><b>Why not the others:</b> {q.why}</p>}
           <div className="row">
             <button type="button" className="ghost" onClick={() => answerJs(q.id, null)}>Try again</button>
+            <Link className="btn ghost" to={`/playground?q=${encodeURIComponent(q.id)}`} onClick={() => open(null)}>Run it in the playground</Link>
             {onNext && <button type="button" className="primary" onClick={onNext}>Next question</button>}
           </div>
         </div>

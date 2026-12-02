@@ -1,4 +1,5 @@
 import { useEffect, useRef } from 'react';
+import { Link } from 'react-router-dom';
 import { useStore } from '../store';
 import { BANKS, entryTitle } from '../lib/catalog';
 import { dayDate, fmt } from '../lib/dates';
@@ -64,6 +65,7 @@ export function ItemDrawer() {
             )}
             {entry.kind === 'mc' && (
               <dl className="fields">
+                <div className="field"><dt>Build it</dt><dd><Link className="btn primary" to={`/playground?mc=${encodeURIComponent(openId)}`} onClick={() => open(null)}>Open in playground</Link></dd></div>
                 {entry.item.bfe?.length ? (
                   <div className="field"><dt>Practice on BFE.dev</dt><dd>
                     {entry.item.bfe.map(([t, u], i) => <span key={u}>{i > 0 && ' · '}<ExtLink href={u}>{t} ↗</ExtLink></span>)}

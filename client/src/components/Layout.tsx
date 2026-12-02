@@ -13,6 +13,7 @@ const NAV = [
   ['/machine-coding', 'Machine coding'],
   ['/system-design', 'System design'],
   ['/js', 'JS output'],
+  ['/playground', 'Playground'],
   ['/theory', 'Theory banks'],
   ['/mocks', 'Mocks'],
   ['/revision', 'Revision'],
