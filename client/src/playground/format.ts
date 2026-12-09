@@ -13,19 +13,18 @@ export async function formatCode(code: string, lang: EditorLang, cursorOffset: n
       ? Promise.all([import('prettier/plugins/postcss')])
       : Promise.all([import('prettier/plugins/babel'), import('prettier/plugins/estree')]),
   ]);
-  // Prettier defaults, which is what Cursor formats with: 2 spaces, single quotes,
-  // double quotes in JSX, trailing commas, and tags broken across lines at 80 columns.
+  // LeetCode's editor indents by 4 and does not restyle quotes or wrap at 80 columns.
   return prettier.formatWithCursor(code, {
     parser: PARSER[lang],
     plugins: plugins.map((p) => ('default' in p ? p.default : p)) as never,
     cursorOffset: Math.min(cursorOffset, code.length),
-    printWidth: 80,
-    tabWidth: 2,
+    printWidth: 120,
+    tabWidth: 4,
     useTabs: false,
     semi: true,
-    singleQuote: true,
+    singleQuote: false,
     jsxSingleQuote: false,
-    trailingComma: 'all',
+    trailingComma: 'es5',
     bracketSpacing: true,
     bracketSameLine: false,
     arrowParens: 'always',

@@ -347,43 +347,38 @@ tr.is-done td:first-child { box-shadow: inset 3px 0 var(--ok); }
 .pg-check { display: inline-flex; flex-direction: row; align-items: center; gap: 6px; font-size: 14px; color: var(--ink); cursor: pointer; }
 .pg-check input { min-height: 0; width: 16px; height: 16px; accent-color: var(--cobalt); }
 .pg-keys { margin-left: auto; }
-.pg-bar .ghost.on { background: var(--zone); border-color: var(--accent); }
-.pg-full, .pg:fullscreen {
-  position: fixed; inset: 0; z-index: 35; height: 100%; max-height: 100%;
-  box-sizing: border-box; background: var(--bg); color: var(--ink);
-  padding: 16px 18px 14px; overflow: hidden;
-  display: grid; grid-template-rows: auto auto minmax(0, 1fr); gap: 12px;
-}
-body:has(.pg-full) { overflow: hidden; }
-.pg-full .pg-work, .pg:fullscreen .pg-work { height: 100%; min-height: 0; overflow: hidden; }
-@media (max-width: 960px) {
-  .pg-full .pg-work, .pg:fullscreen .pg-work { grid-template-rows: minmax(0, 1fr) minmax(0, 1fr); }
-  .pg-full .pg-editor, .pg:fullscreen .pg-editor,
-  .pg-full .pg-out, .pg:fullscreen .pg-out { height: auto; min-height: 0; }
-}
 .pg-status { font-variant-numeric: tabular-nums; min-width: 12ch; text-align: right; }
 .pg-work { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); gap: 14px; height: max(520px, calc(100dvh - 300px)); }
 @media (max-width: 960px) { .pg-work { grid-template-columns: 1fr; height: auto; } .pg-editor { height: 60vh; } .pg-out { height: 70vh; } .pg-keys { margin-left: 0; } }
 .pg-pane { display: flex; flex-direction: column; min-height: 0; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
 .pg-tabs { flex: none; display: flex; align-items: stretch; gap: 2px; padding: 0 6px; border-bottom: 1px solid var(--line); background: var(--zone); font-size: 13px; }
-.pg-tabs > * { padding: 8px 12px; border: 0; border-bottom: 2px solid transparent; background: none; color: var(--muted); font: 500 12px var(--mono); cursor: pointer; }
+.pg-tablist { display: flex; align-items: stretch; min-width: 0; }
+.pg-tabs > button, .pg-tabs > span, .pg-tablist > * { padding: 8px 12px; border: 0; border-bottom: 2px solid transparent; background: none; color: var(--muted); font: 500 12px var(--mono); cursor: pointer; }
+.pg-tabs > span { cursor: default; }
 .pg-tabs .on { color: var(--ink); border-color: var(--accent); }
 .pg-tabs span.on { cursor: default; }
 .pg-clear { margin-left: auto; font-family: inherit !important; }
 .pg-clear:hover { color: var(--ink); }
 .pg-errs { margin-left: 6px; padding: 0 6px; border-radius: 99px; background: var(--bad); color: var(--on-bad); font-size: 11px; }
 
-/* editor: CodeMirror (theme lives in playground/CodeEditor.tsx) */
-.pg-editor { background: #0a0d18; border-color: #262f55; }
-.pg-editor .pg-tabs { background: #121831; border-color: #262f55; }
-.pg-editor .pg-tabs > * { color: #9aa4c8; }
-.pg-editor .pg-tabs .on { color: #e8ecff; border-color: #8aa5ff; }
+/* editor: Monaco Dark+, same face LeetCode uses. Theme tokens live in CodeEditor.tsx */
+.pg-editor { background: #1e1e1e; border-color: #3c3c3c; }
+.pg-editor .pg-tabs { background: #252526; border-color: #3c3c3c; }
+.pg-editor .pg-tabs > button, .pg-editor .pg-tablist > * { color: #969696; }
+.pg-editor .pg-tabs .on { color: #fff; border-color: #007acc; background: #1e1e1e; }
+.pg-editor .pg-fullbtn { margin-left: auto; border-bottom-color: transparent; font-family: Inter, system-ui, sans-serif; color: #ccc; }
+.pg-editor .pg-fullbtn:hover, .pg-editor .pg-fullbtn[aria-pressed="true"] { color: #fff; }
+.pg-editor.pg-editor-full, .pg-editor:fullscreen {
+  position: fixed; inset: 0; z-index: 35; width: 100%; height: 100%; height: 100dvh;
+  max-height: none; border: 0; border-radius: 0; margin: 0;
+}
+body:has(.pg-editor-full) { overflow: hidden; }
 .ed { flex: 1; min-height: 0; overflow: hidden; }
 .ed .cm-editor { height: 100%; }
 .ed .cm-line { position: relative; }
 .ed .cm-indent-guides { position: absolute; top: 0; bottom: 0; left: 0; width: 0; pointer-events: none; }
-.ed .cm-indent-guide { position: absolute; top: 0; bottom: 0; width: 1px; background: #2e3658; pointer-events: none; }
-.ed .cm-indent-guide.on { background: #8aa5ff; }
+.ed .cm-indent-guide { position: absolute; top: 0; bottom: 0; width: 1px; background: #404040; pointer-events: none; }
+.ed .cm-indent-guide.on { background: #707070; }
 .ed input, .ed button { min-height: 0; }
 
 /* output */

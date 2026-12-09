@@ -25,32 +25,32 @@ console.log(user);
 console.table([{ id: 1, done: true }, { id: 2, done: false }]);
 `;
 
-const REACT_STARTER = `import { useState } from 'react';
+const REACT_STARTER = `import { useState } from "react";
 
 export default function App() {
-  const [count, setCount] = useState(0);
-  return (
-    <main className="app">
-      <h1>React playground</h1>
-      <p>Edit App.tsx or styles.css. With auto-run on, the preview updates as you type.</p>
-      <button onClick={() => setCount((c) => c + 1)}>Clicked {count} times</button>
-    </main>
-  );
+    const [count, setCount] = useState(0);
+    return (
+        <main className="app">
+            <h1>React playground</h1>
+            <p>Edit App.tsx or styles.css. With auto-run on, the preview updates as you type.</p>
+            <button onClick={() => setCount((c) => c + 1)}>Clicked {count} times</button>
+        </main>
+    );
 }
 `;
 
 const CSS_STARTER = `.app {
-  font-family: system-ui, sans-serif;
-  max-width: 560px;
+    font-family: system-ui, sans-serif;
+    max-width: 560px;
 }
 
 button {
-  padding: 8px 14px;
-  border-radius: 6px;
-  border: 1px solid #1240e0;
-  background: #1240e0;
-  color: #fff;
-  cursor: pointer;
+    padding: 8px 14px;
+    border-radius: 6px;
+    border: 1px solid #1240e0;
+    background: #1240e0;
+    color: #fff;
+    cursor: pointer;
 }
 `;
 
@@ -82,7 +82,7 @@ function resolveSnippet(c: Content, params: URLSearchParams): Snippet {
     return {
       key: `mc:${mc.id}`, mode: 'react', title: `${mc.id} · ${mc.n}`, itemId: mc.id, back: ['/machine-coding', 'Machine coding'],
       defaults: {
-        code: `${header.join('\n')}\nimport { useState } from 'react';\n\nexport default function App() {\n  return (\n    <main className="app">\n      <h1>{${JSON.stringify(mc.n)}}</h1>\n    </main>\n  );\n}\n`,
+        code: `${header.join('\n')}\nimport { useState } from "react";\n\nexport default function App() {\n    return (\n        <main className="app">\n            <h1>{${JSON.stringify(mc.n)}}</h1>\n        </main>\n    );\n}\n`,
         css: CSS_STARTER,
       },
     };
@@ -132,7 +132,7 @@ export function PlaygroundPage() {
   const [confirmReset, setConfirmReset] = useState(false);
 
   const frameRef = useRef<HTMLIFrameElement>(null);
-  const rootRef = useRef<HTMLDivElement>(null);
+  const editorPaneRef = useRef<HTMLElement>(null);
   const editorRef = useRef<CodeEditorHandle>(null);
   const [full, setFull] = useState(false);
   const onFormatError = useCallback((msg: string | null) => setStatus(msg ? `Can't format: ${msg}` : 'Formatted'), []);
@@ -249,7 +249,7 @@ export function PlaygroundPage() {
   const toggleFull = () => {
     const next = !full;
     setFull(next);
-    const el = rootRef.current;
+    const el = editorPaneRef.current;
     if (!el) return;
     if (next) void el.requestFullscreen?.().catch(() => { /* stay in the in-page full layout */ });
     else if (document.fullscreenElement) void document.exitFullscreen();
@@ -258,7 +258,7 @@ export function PlaygroundPage() {
   const errors = entries.filter((e) => e.level === 'error').length;
 
   return (
-    <div className={`page pg${full ? ' pg-full' : ''}`} ref={rootRef}>
+    <div className="page pg">
       <div className="pg-head">
         <div>
           <h1 className="title">Playground</h1>
@@ -281,24 +281,26 @@ export function PlaygroundPage() {
       <div className="pg-bar">
         <button type="button" className="primary" onClick={execute}>▶ Run</button>
         <label className="pg-check"><input type="checkbox" checked={auto} onChange={(e) => toggleAuto(e.target.checked)} /> Auto-run</label>
-        <button type="button" className="ghost" onClick={() => editorRef.current?.format()} title="Ctrl/⌘ + S, or Shift + Alt + F">Format</button>
-        <button type="button" className={full ? 'ghost on' : 'ghost'} aria-pressed={full} onClick={toggleFull} title="Esc leaves full screen">
-          {full ? 'Exit full screen' : 'Full screen'}
-        </button>
+        <button type="button" className="ghost" onClick={() => editorRef.current?.format()} title="Ctrl/⌘ + S, or Shift + Alt + F. Indents by 4 spaces.">Format</button>
         <button type="button" className={confirmReset ? 'danger' : 'ghost'} onClick={reset}>{confirmReset ? 'Click again to reset' : 'Reset code'}</button>
-        <span id="ed-keys" className="muted small pg-keys">Ctrl/⌘ + Enter runs · Ctrl/⌘ + S formats · Esc leaves full screen</span>
+        <span id="ed-keys" className="muted small pg-keys">Ctrl/⌘ + Enter runs · Ctrl/⌘ + S formats · Esc leaves the editor full screen</span>
         <span className="muted small pg-status" aria-live="polite">{status}</span>
       </div>
 
       <div className={`pg-work ${mode}`}>
-        <section className="pg-pane pg-editor" aria-label="Editor">
-          <div className="pg-tabs" role="tablist">
-            <button type="button" role="tab" aria-selected={tab === 'code'} className={tab === 'code' ? 'on' : ''} onClick={() => setTab('code')}>
-              {mode === 'react' ? 'App.tsx' : 'script.js'}
+        <section className={`pg-pane pg-editor${full ? ' pg-editor-full' : ''}`} ref={editorPaneRef} aria-label="Editor">
+          <div className="pg-tabs">
+            <div className="pg-tablist" role="tablist">
+              <button type="button" role="tab" aria-selected={tab === 'code'} className={tab === 'code' ? 'on' : ''} onClick={() => setTab('code')}>
+                {mode === 'react' ? 'App.tsx' : 'script.js'}
+              </button>
+              {mode === 'react' && (
+                <button type="button" role="tab" aria-selected={tab === 'css'} className={tab === 'css' ? 'on' : ''} onClick={() => setTab('css')}>styles.css</button>
+              )}
+            </div>
+            <button type="button" className="pg-fullbtn" aria-pressed={full} onClick={toggleFull} title="Full screen is the code editor only. Esc leaves it.">
+              {full ? 'Exit full screen' : 'Full screen'}
             </button>
-            {mode === 'react' && (
-              <button type="button" role="tab" aria-selected={tab === 'css'} className={tab === 'css' ? 'on' : ''} onClick={() => setTab('css')}>styles.css</button>
-            )}
           </div>
           {tab === 'css' && mode === 'react'
             ? <CodeEditor ref={editorRef} key="css" lang="css" label="styles.css" onFormatError={onFormatError} value={files.css} onChange={(css) => update({ css })} onRun={execute} />
