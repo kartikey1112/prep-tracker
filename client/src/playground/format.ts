@@ -13,15 +13,22 @@ export async function formatCode(code: string, lang: EditorLang, cursorOffset: n
       ? Promise.all([import('prettier/plugins/postcss')])
       : Promise.all([import('prettier/plugins/babel'), import('prettier/plugins/estree')]),
   ]);
+  // Prettier defaults, which is what Cursor formats with: 2 spaces, single quotes,
+  // double quotes in JSX, trailing commas, and tags broken across lines at 80 columns.
   return prettier.formatWithCursor(code, {
     parser: PARSER[lang],
     plugins: plugins.map((p) => ('default' in p ? p.default : p)) as never,
     cursorOffset: Math.min(cursorOffset, code.length),
-    printWidth: 90,
+    printWidth: 80,
     tabWidth: 2,
+    useTabs: false,
+    semi: true,
     singleQuote: true,
     jsxSingleQuote: false,
     trailingComma: 'all',
-    semi: true,
+    bracketSpacing: true,
+    bracketSameLine: false,
+    arrowParens: 'always',
+    endOfLine: 'lf',
   });
 }

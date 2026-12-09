@@ -4,6 +4,7 @@ import { useStore } from '../store';
 import { useAuth } from '../auth';
 import { planStatus, revisions, scorecard } from '../lib/metrics';
 import { ItemDrawer } from './ItemDrawer';
+import { ThemeSelect } from '../theme';
 
 const NAV = [
   ['/today', 'Today'],
@@ -62,6 +63,7 @@ export function Layout() {
         </dl>
         <span className={`save ${saving ? 'busy' : ''}`} aria-live="polite">{saving ? 'Saving…' : 'Saved'}</span>
         <div className="account">
+          <ThemeSelect inverse />
           <span title={user.email}>{user.email}</span>
           <button type="button" onClick={logout}>Sign out</button>
         </div>

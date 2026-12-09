@@ -1,5 +1,6 @@
 import { Fragment, createContext, useCallback, useContext, useEffect, useState, type FormEvent, type ReactNode } from 'react';
 import { auth, type User } from './lib/api';
+import { ThemeSelect } from './theme';
 
 interface Auth {
   user: User;
@@ -59,8 +60,11 @@ function SignIn({ onUser }: { onUser: (u: User) => void }) {
   return (
     <div className="auth">
       <div className="auth-brand">
-        <h1>Senior Frontend prep</h1>
-        <p>16 weeks · SDE-2 / Senior Frontend</p>
+        <div>
+          <h1>Senior Frontend prep</h1>
+          <p>16 weeks · SDE-2 / Senior Frontend</p>
+        </div>
+        <ThemeSelect inverse />
       </div>
       <form className="auth-card" onSubmit={submit}>
         <h2>{signup ? 'Create your account' : 'Sign in'}</h2>

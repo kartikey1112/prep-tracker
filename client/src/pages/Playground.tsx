@@ -132,7 +132,9 @@ export function PlaygroundPage() {
   const [confirmReset, setConfirmReset] = useState(false);
 
   const frameRef = useRef<HTMLIFrameElement>(null);
+  const rootRef = useRef<HTMLDivElement>(null);
   const editorRef = useRef<CodeEditorHandle>(null);
+  const [full, setFull] = useState(false);
   const onFormatError = useCallback((msg: string | null) => setStatus(msg ? `Can't format: ${msg}` : 'Formatted'), []);
   const runRef = useRef<Run | null>(null);
   const nextId = useRef(1);
@@ -229,10 +231,34 @@ export function PlaygroundPage() {
   };
   const toggleAuto = (on: boolean) => { setAuto(on); localStorage.setItem('pg:auto', on ? 'on' : 'off'); };
 
+  useEffect(() => {
+    const onChange = () => { if (!document.fullscreenElement) setFull(false); };
+    document.addEventListener('fullscreenchange', onChange);
+    return () => document.removeEventListener('fullscreenchange', onChange);
+  }, []);
+  useEffect(() => {
+    if (!full) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape' || e.defaultPrevented) return;
+      setFull(false);
+      if (document.fullscreenElement) void document.exitFullscreen();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [full]);
+  const toggleFull = () => {
+    const next = !full;
+    setFull(next);
+    const el = rootRef.current;
+    if (!el) return;
+    if (next) void el.requestFullscreen?.().catch(() => { /* stay in the in-page full layout */ });
+    else if (document.fullscreenElement) void document.exitFullscreen();
+  };
+
   const errors = entries.filter((e) => e.level === 'error').length;
 
   return (
-    <div className="page pg">
+    <div className={`page pg${full ? ' pg-full' : ''}`} ref={rootRef}>
       <div className="pg-head">
         <div>
           <h1 className="title">Playground</h1>
@@ -255,9 +281,12 @@ export function PlaygroundPage() {
       <div className="pg-bar">
         <button type="button" className="primary" onClick={execute}>▶ Run</button>
         <label className="pg-check"><input type="checkbox" checked={auto} onChange={(e) => toggleAuto(e.target.checked)} /> Auto-run</label>
-        <button type="button" className="ghost" onClick={() => editorRef.current?.format()} title="Shift + Alt + F">Format</button>
+        <button type="button" className="ghost" onClick={() => editorRef.current?.format()} title="Ctrl/⌘ + S, or Shift + Alt + F">Format</button>
+        <button type="button" className={full ? 'ghost on' : 'ghost'} aria-pressed={full} onClick={toggleFull} title="Esc leaves full screen">
+          {full ? 'Exit full screen' : 'Full screen'}
+        </button>
         <button type="button" className={confirmReset ? 'danger' : 'ghost'} onClick={reset}>{confirmReset ? 'Click again to reset' : 'Reset code'}</button>
-        <span id="ed-keys" className="muted small pg-keys">Ctrl/⌘ + Enter runs · Shift + Alt + F formats · Esc, then Tab, leaves the editor</span>
+        <span id="ed-keys" className="muted small pg-keys">Ctrl/⌘ + Enter runs · Ctrl/⌘ + S formats · Esc leaves full screen</span>
         <span className="muted small pg-status" aria-live="polite">{status}</span>
       </div>
 

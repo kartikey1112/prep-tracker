@@ -3,6 +3,7 @@ import { createRoot } from 'react-dom/client';
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { StoreProvider } from './store';
 import { AuthProvider } from './auth';
+import { ThemeProvider } from './theme';
 import { Layout } from './components/Layout';
 import { TodayPage } from './pages/Today';
 import { DashboardPage } from './pages/Dashboard';
@@ -25,6 +26,7 @@ const PlaygroundPage = lazy(() => import('./pages/Playground').then((m) => ({ de
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <BrowserRouter>
+      <ThemeProvider>
       <AuthProvider>
       <StoreProvider>
         <Routes>
@@ -51,6 +53,7 @@ createRoot(document.getElementById('root')!).render(
         </Routes>
       </StoreProvider>
       </AuthProvider>
+      </ThemeProvider>
     </BrowserRouter>
   </StrictMode>,
 );

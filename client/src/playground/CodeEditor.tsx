@@ -1,13 +1,14 @@
-import { forwardRef, useEffect, useImperativeHandle, useRef } from 'react';
+import { forwardRef, useEffect, useImperativeHandle, useLayoutEffect, useRef } from 'react';
 import { basicSetup } from 'codemirror';
 import { EditorState, type Extension } from '@codemirror/state';
-import { EditorView, keymap } from '@codemirror/view';
+import { EditorView, keymap, type ViewUpdate } from '@codemirror/view';
 import { indentWithTab } from '@codemirror/commands';
 import { HighlightStyle, indentUnit, syntaxHighlighting } from '@codemirror/language';
 import { javascript } from '@codemirror/lang-javascript';
 import { css } from '@codemirror/lang-css';
 import { tags as t } from '@lezer/highlight';
 import { formatCode, type EditorLang } from './format';
+import { editorBehavior, splitJsxLine } from './editorExtras';
 
 interface Props {
   value: string;
@@ -43,13 +44,16 @@ const theme = EditorView.theme(
   {
     '&': { height: '100%', color: '#e8ecff', backgroundColor: '#0a0d18', fontSize: '14px' },
     '&.cm-focused': { outline: 'none', boxShadow: 'inset 0 0 0 2px #8aa5ff55' },
-    '.cm-scroller': { fontFamily: 'var(--mono)', lineHeight: '1.6' },
-    '.cm-content': { padding: '12px 0', caretColor: '#fff' },
-    '.cm-cursor, .cm-dropCursor': { borderLeftColor: '#fff' },
+    // 14px / 22px is the Monaco line box Cursor and LeetCode use. Ligatures match JetBrains Mono in Cursor.
+    '.cm-scroller': { fontFamily: "'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace", lineHeight: '22px', fontVariantLigatures: 'contextual' },
+    '.cm-content': { padding: '8px 0 16px', caretColor: '#fff' },
+    '.cm-line': { padding: '0 12px 0 0' },
+    '.cm-cursor, .cm-dropCursor': { borderLeftColor: '#fff', borderLeftWidth: '2px' },
     '&.cm-focused > .cm-scroller > .cm-selectionLayer .cm-selectionBackground, .cm-selectionBackground, ::selection': { backgroundColor: '#3651b8aa' },
-    '.cm-gutters': { backgroundColor: '#0a0d18', color: '#4b5578', borderRight: '1px solid #1a2244' },
-    '.cm-activeLine': { backgroundColor: '#ffffff08' },
-    '.cm-activeLineGutter': { backgroundColor: '#ffffff08', color: '#9aa4c8' },
+    '.cm-gutters': { backgroundColor: '#0a0d18', color: '#5c6578', borderRight: 'none' },
+    '.cm-lineNumbers .cm-gutterElement': { padding: '0 14px 0 12px', minWidth: '2.4em' },
+    '.cm-activeLine': { backgroundColor: '#ffffff0d' },
+    '.cm-activeLineGutter': { backgroundColor: 'transparent', color: '#e8ecff' },
     '.cm-matchingBracket, &.cm-focused .cm-matchingBracket': { backgroundColor: '#8aa5ff33', outline: '1px solid #8aa5ff88' },
     '.cm-nonmatchingBracket': { color: '#ff6b6b' },
     '.cm-selectionMatch': { backgroundColor: '#8aa5ff22' },
@@ -79,23 +83,25 @@ export const CodeEditor = forwardRef<CodeEditorHandle, Props>(function CodeEdito
   const cb = useRef({ onChange, onRun, onFormatError });
   cb.current = { onChange, onRun, onFormatError };
 
-  const format = async () => {
+  const format = async (quiet = false) => {
     const view = viewRef.current;
     if (!view) return;
     const before = view.state.doc.toString();
+    const cursor = view.state.selection.main.head;
     try {
-      const { formatted, cursorOffset } = await formatCode(before, lang, view.state.selection.main.head);
-      cb.current.onFormatError?.(null);
+      const { formatted, cursorOffset } = await formatCode(before, lang, cursor);
       // the user may have typed while Prettier loaded; don't clobber that
-      if (view.state.doc.toString() !== before || formatted === before) return;
+      if (!viewRef.current || viewRef.current.state.doc.toString() !== before || formatted === before) return;
       const head = Math.max(0, Math.min(cursorOffset, formatted.length));
-      view.dispatch({
+      viewRef.current.dispatch({
         changes: { from: 0, to: before.length, insert: formatted },
         selection: { anchor: head },
         scrollIntoView: true,
         userEvent: 'format',
       });
+      if (!quiet) cb.current.onFormatError?.(null);
     } catch (err) {
+      if (quiet) return;
       const msg = err instanceof Error ? err.message.split('\n')[0] : String(err);
       cb.current.onFormatError?.(msg);
     }
@@ -108,6 +114,7 @@ export const CodeEditor = forwardRef<CodeEditorHandle, Props>(function CodeEdito
   useEffect(() => {
     const run = () => { cb.current.onRun(); return true; };
     const fmt = () => { void formatRef.current(); return true; };
+    const jsx = lang !== 'css';
     const view = new EditorView({
       parent: hostRef.current!,
       state: EditorState.create({
@@ -115,10 +122,12 @@ export const CodeEditor = forwardRef<CodeEditorHandle, Props>(function CodeEdito
         extensions: [
           keymap.of([
             { key: 'Mod-Enter', run, preventDefault: true },
-            { key: 'Mod-s', run, preventDefault: true },
+            { key: 'Mod-s', run: fmt, preventDefault: true },
             { key: 'Shift-Alt-f', run: fmt, preventDefault: true },
             { key: 'Mod-Shift-f', run: fmt, preventDefault: true },
+            { key: 'Enter', run: splitJsxLine },
           ]),
+          editorBehavior(jsx),
           basicSetup,
           keymap.of([indentWithTab]),
           indentUnit.of('  '),
@@ -128,7 +137,12 @@ export const CodeEditor = forwardRef<CodeEditorHandle, Props>(function CodeEdito
           theme,
           EditorView.contentAttributes.of({ 'aria-label': label, 'aria-describedby': 'ed-keys' }),
           EditorView.updateListener.of((u) => {
-            if (u.docChanged) cb.current.onChange(u.state.doc.toString());
+            if (!u.docChanged) return;
+            cb.current.onChange(u.state.doc.toString());
+            const pasted = pastedText(u);
+            // Cursor formats on paste. A short paste (a name, a word) is left alone.
+            if (pasted.includes('\n') || pasted.length > 48)
+              queueMicrotask(() => { void formatRef.current(true); });
           }),
         ],
       }),
@@ -139,8 +153,10 @@ export const CodeEditor = forwardRef<CodeEditorHandle, Props>(function CodeEdito
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [lang, label]);
 
-  // outside changes (reset, switching snippets) replace the document
-  useEffect(() => {
+  // Outside changes (reset, switching snippets) replace the document.
+  // Layout, not passive: a format-on-paste updates the doc before React paints,
+  // and a delayed effect would write the pre-format text back over it.
+  useLayoutEffect(() => {
     const view = viewRef.current;
     if (!view) return;
     const current = view.state.doc.toString();
@@ -149,3 +165,12 @@ export const CodeEditor = forwardRef<CodeEditorHandle, Props>(function CodeEdito
 
   return <div className="ed" ref={hostRef} />;
 });
+
+function pastedText(update: ViewUpdate): string {
+  let text = '';
+  for (const tr of update.transactions) {
+    if (!tr.isUserEvent('input.paste')) continue;
+    tr.changes.iterChanges((_fromA, _toA, _fromB, _toB, inserted) => { text += inserted.toString(); });
+  }
+  return text;
+}

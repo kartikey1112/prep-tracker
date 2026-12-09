@@ -2,6 +2,7 @@ import { useRef, useState } from 'react';
 import { useStore } from '../store';
 import { addDays, fmt } from '../lib/dates';
 import { Section } from '../components/ui';
+import { ThemeSelect } from '../theme';
 
 export function SettingsPage() {
   const { content: c, progress: p, setStart, importProgress, reset } = useStore();
@@ -23,6 +24,10 @@ export function SettingsPage() {
   return (
     <div className="page narrow">
       <h1 className="title">Settings</h1>
+      <Section title="Appearance">
+        <p className="muted">Light, dark, or match this device. The same choice is in the top bar.</p>
+        <ThemeSelect />
+      </Section>
       <Section title="Start date">
         <p className="muted">Day 1 of the plan. Every date in the app follows from this.</p>
         <input type="date" value={p.start} onChange={(e) => e.target.value && setStart(e.target.value)} aria-label="Start date" />
